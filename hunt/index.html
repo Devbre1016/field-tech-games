@@ -1,350 +1,174 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🦌</text></svg>">
-<title>Redneck Hunting Simulator — Pinewood Club Demo</title>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<link rel="icon" href="data:," />
+<title>Redneck Hunting Simulator — WebGL v2</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-user-select: none; user-select: none; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: #141810; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #f5efe0; touch-action: none; }
-  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #1a140f; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; color: #f4ebd8; }
+  #game-canvas { display: block; width: 100vw; height: 100vh; }
 
-  /* Loading & Title Overlay */
-  #overlay {
-    position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    background: radial-gradient(ellipse at center, rgba(28,34,20,0.72) 0%, rgba(12,16,10,0.92) 100%);
-    backdrop-filter: blur(4px); padding: 18px; text-align: center; transition: opacity .35s;
-  }
-  #overlay.hidden { opacity: 0; pointer-events: none; }
-  .badge { font-size: 11px; letter-spacing: 2.5px; text-transform: uppercase; color: #f0a830; font-weight: 800; margin-bottom: 6px; }
-  h1 { font-size: clamp(28px, 6vw, 54px); font-weight: 900; line-height: 1.02; color: #fff6dc; text-shadow: 0 4px 18px rgba(0,0,0,0.75); letter-spacing: -0.5px; }
-  .sub { font-size: clamp(13px, 2.2vw, 16px); color: #d6cba8; margin-top: 8px; max-width: 540px; line-height: 1.4; }
-  .card {
-    margin-top: 18px; background: rgba(20,25,16,0.88); border: 1px solid rgba(240,168,48,0.35);
-    border-radius: 14px; padding: 16px 20px; max-width: 560px; width: 100%; box-shadow: 0 14px 40px rgba(0,0,0,0.55);
-  }
-  .ctrl-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 14px; text-align: left; font-size: 12.5px; color: #dcd3bc; margin-bottom: 14px; }
-  .ctrl-grid b { color: #f5b942; font-weight: 700; }
-  .q-row { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 14px; font-size: 13px; color: #cfc6ae; }
-  .q-btn {
-    padding: 6px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.06);
-    color: #efe7d2; font-weight: 700; cursor: pointer; font-size: 12.5px;
-  }
-  .q-btn.active { background: #d97706; border-color: #fbbf24; color: #161108; }
-  #startBtn {
-    width: 100%; padding: 14px 24px; border: none; border-radius: 10px; font-size: 17px; font-weight: 900; letter-spacing: 0.6px;
-    background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%); color: #1a1104; cursor: pointer;
-    box-shadow: 0 6px 20px rgba(245,158,11,0.35); transition: transform .1s, filter .15s;
-  }
-  #startBtn:disabled { opacity: 0.55; cursor: wait; filter: grayscale(0.4); }
-  #startBtn:not(:disabled):active { transform: scale(0.98); }
-  #ldWrap { width: 100%; margin-top: 12px; }
-  #ldBar { width: 100%; height: 8px; background: rgba(255,255,255,0.12); border-radius: 6px; overflow: hidden; }
-  #ldFill { width: 0%; height: 100%; background: linear-gradient(90deg, #eab308, #f97316); transition: width .15s; }
-  #ldTxt { font-size: 12px; color: #bfb59b; margin-top: 6px; }
+  /* HUD Layout — generous margins, never clipped */
+  #hud { position: fixed; inset: 0; pointer-events: none; display: none; }
+  .panel { background: rgba(20, 15, 11, 0.76); border: 1px solid rgba(218, 174, 108, 0.42); border-radius: 8px; padding: 8px 12px; backdrop-filter: blur(4px); box-shadow: 0 4px 16px rgba(0,0,0,0.45); }
 
-  /* HUD */
-  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 15; display: none; }
-  #hud.show { display: block; }
+  #hud-tl { position: absolute; top: 14px; left: 14px; display: flex; flex-direction: column; gap: 6px; max-width: 300px; }
+  #block-name { font-size: 15px; font-weight: 700; color: #f3c87b; letter-spacing: 0.3px; }
+  #hound-status { font-size: 12px; color: #d5e2c6; }
+  #warden-alert { display: none; font-size: 12px; font-weight: 700; color: #ff6b57; background: rgba(90,12,12,0.85); border: 1px solid #ff5544; border-radius: 6px; padding: 5px 9px; }
 
-  .hud-tl {
-    position: absolute; top: max(12px, env(safe-area-inset-top)); left: 12px;
-    display: flex; flex-direction: column; gap: 8px; max-width: min(340px, 64vw);
-  }
-  .panel {
-    background: rgba(16,20,13,0.78); border: 1px solid rgba(245,185,66,0.28);
-    border-radius: 10px; padding: 8px 12px; backdrop-filter: blur(5px);
-  }
-  #objTitle { font-size: 10px; text-transform: uppercase; letter-spacing: 1.6px; color: #f5b942; font-weight: 800; }
-  #objText { font-size: 13.5px; font-weight: 700; color: #fff8e7; margin-top: 2px; line-height: 1.25; }
-  .stats-row { display: flex; gap: 10px; align-items: center; font-size: 12px; color: #e2d8be; flex-wrap: wrap; }
-  .stat-pill { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; }
-  .bac-bar { width: 58px; height: 7px; background: rgba(255,255,255,0.14); border-radius: 4px; overflow: hidden; display: inline-block; vertical-align: middle; }
-  #bacFill { width: 0%; height: 100%; background: #22c55e; transition: width .2s, background .2s; }
+  #hud-tr { position: absolute; top: 14px; right: 14px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  #fps-badge { font-family: monospace; font-size: 13px; font-weight: 700; color: #a7f086; }
+  #stats-line { font-size: 12px; color: #e8d9be; }
 
-  /* Top-Right Telemetry & CB */
-  .hud-tr {
-    position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px;
-    display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-width: min(280px, 44vw);
-  }
-  #teleBox { display: flex; align-items: center; gap: 10px; }
-  #teleArrow {
-    width: 34px; height: 34px; border-radius: 50%; border: 2px solid #f59e0b; background: rgba(245,158,11,0.12);
-    display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 900; color: #fbbf24;
-    flex-shrink: 0;
-  }
-  #teleInfo { font-size: 11.5px; line-height: 1.25; }
-  #teleInfo b { color: #fbbf24; font-size: 12px; display: block; }
-  #cbBox {
-    font-size: 12px; line-height: 1.3; color: #fde68a; border-color: rgba(251,191,36,0.45);
-    display: none; animation: fadeIn .25s;
-  }
-  #cbBox.show { display: block; }
-  #wardenBanner {
-    display: none; background: linear-gradient(90deg, rgba(220,38,38,0.9), rgba(37,99,235,0.9));
-    border: 1px solid #fff; border-radius: 10px; padding: 7px 12px; font-weight: 900; font-size: 13px;
-    letter-spacing: 0.6px; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,0.6);
-    animation: sirenPulse .5s infinite alternate;
-  }
-  #wardenBanner.show { display: block; }
-  @keyframes sirenPulse { from { box-shadow: 0 0 14px rgba(239,68,68,0.85); } to { box-shadow: 0 0 14px rgba(59,130,246,0.85); } }
-  @keyframes fadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+  #toast { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); background: rgba(24, 17, 11, 0.90); border: 1px solid #e6a84c; color: #fff1cf; padding: 8px 18px; border-radius: 8px; font-size: 14px; font-weight: 600; opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
+  #toast.show { opacity: 1; }
 
-  /* Center Reticle & Interact Prompt */
-  #crosshair {
-    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-    width: 24px; height: 24px; pointer-events: none; transition: opacity .15s;
-  }
-  #crosshair::before, #crosshair::after {
-    content: ""; position: absolute; background: rgba(255,250,235,0.88); box-shadow: 0 0 3px rgba(0,0,0,0.9);
-  }
-  #crosshair::before { left: 11px; top: 3px; width: 2px; height: 18px; }
-  #crosshair::after { top: 11px; left: 3px; height: 2px; width: 18px; }
-  #crosshair.shotgun { border: 2px solid rgba(255,250,235,0.75); border-radius: 50%; width: 34px; height: 34px; }
-  #crosshair.shotgun::before, #crosshair.shotgun::after { display: none; }
-  #crosshair.hidden { opacity: 0; }
+  #prompt { position: absolute; bottom: 132px; left: 50%; transform: translateX(-50%); background: rgba(18, 14, 10, 0.86); border: 1px solid rgba(235, 190, 115, 0.65); color: #ffe7b8; padding: 7px 15px; border-radius: 7px; font-size: 14px; font-weight: 600; display: none; }
 
-  /* Rifle Scope Overlay */
-  #scopeOverlay {
-    position: fixed; inset: 0; z-index: 14; pointer-events: none; display: none;
-    background: radial-gradient(circle at center, transparent 30%, rgba(0,0,0,0.96) 35%);
-  }
-  #scopeOverlay.show { display: block; }
-  #scopeOverlay::before { content: ""; position: absolute; left: 50%; top: 16%; bottom: 16%; width: 1.5px; background: rgba(10,10,10,0.88); transform: translateX(-50%); }
-  #scopeOverlay::after { content: ""; position: absolute; top: 50%; left: 16%; right: 16%; height: 1.5px; background: rgba(10,10,10,0.88); transform: translateY(-50%); }
+  #crosshair { position: absolute; top: 50%; left: 50%; width: 16px; height: 16px; transform: translate(-50%, -50%); pointer-events: none; }
+  #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(255, 245, 215, 0.85); box-shadow: 0 0 3px #000; }
+  #crosshair::before { left: 7px; top: 0; width: 2px; height: 16px; }
+  #crosshair::after { top: 7px; left: 0; width: 16px; height: 2px; }
 
-  #prompt {
-    position: absolute; bottom: 26%; left: 50%; transform: translateX(-50%);
-    background: rgba(16,20,13,0.88); border: 1.5px solid #f59e0b; border-radius: 10px;
-    padding: 8px 16px; font-size: 14px; font-weight: 800; color: #fff8e7;
-    box-shadow: 0 6px 20px rgba(0,0,0,0.5); display: none; white-space: nowrap;
-  }
-  #prompt.show { display: block; }
-  #toast {
-    position: absolute; top: 19%; left: 50%; transform: translateX(-50%);
-    background: rgba(20,24,14,0.92); border: 1px solid #fbbf24; border-radius: 10px;
-    padding: 9px 18px; font-size: 14.5px; font-weight: 800; color: #fef3c7;
-    display: none; text-align: center; max-width: 86vw; box-shadow: 0 8px 24px rgba(0,0,0,0.55);
-  }
-  #toast.show { display: block; }
+  #scope-overlay { position: fixed; inset: 0; pointer-events: none; display: none; background: radial-gradient(circle at center, transparent 28%, rgba(0,0,0,0.96) 30%); }
+  #scope-overlay::before { content: ''; position: absolute; left: 50%; top: 18%; bottom: 18%; width: 1px; background: rgba(15,15,15,0.9); }
+  #scope-overlay::after { content: ''; position: absolute; top: 50%; left: 26%; right: 26%; height: 1px; background: rgba(15,15,15,0.9); }
 
-  /* Bottom Bar */
-  .hud-bl {
-    position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); left: 14px;
-    display: flex; gap: 8px; align-items: flex-end;
-  }
-  #statusCard { min-width: 155px; }
-  #statusBig { font-size: 20px; font-weight: 900; color: #fff7e0; line-height: 1.1; }
-  #statusSub { font-size: 11.5px; color: #cfc5a8; margin-top: 2px; }
+  #hud-br { position: absolute; bottom: 16px; right: 16px; min-width: 248px; max-width: 310px; display: flex; flex-direction: column; gap: 5px; }
+  .br-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  #speed-val { font-size: 26px; font-weight: 800; font-family: monospace; color: #ffe3a3; line-height: 1; }
+  #gear-badge { font-size: 13px; font-weight: 700; padding: 2px 7px; border-radius: 5px; background: #3b4b32; color: #c7f7a6; }
+  #gear-badge.low { background: #7a3e12; color: #ffd48a; }
+  #handling-badge { font-size: 12px; font-weight: 700; color: #ffd27d; background: rgba(196, 128, 38, 0.22); border: 1px solid rgba(235, 174, 82, 0.45); border-radius: 5px; padding: 3px 7px; text-align: center; }
+  #weapon-line { font-size: 13px; color: #f0e4cc; font-weight: 600; }
+  #keys-hint { font-size: 11px; color: #c9baa0; line-height: 1.35; border-top: 1px solid rgba(255,255,255,0.12); padding-top: 4px; }
 
-  /* Block Map Modal */
-  #mapModal {
-    position: fixed; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center;
-    background: rgba(10,14,8,0.78); backdrop-filter: blur(4px); pointer-events: auto;
-  }
-  #mapModal.show { display: flex; }
-  #mapCard {
-    background: #1b2116; border: 2px solid #d97706; border-radius: 14px; padding: 14px;
-    display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 94vw;
-  }
-  #mapCanvas { width: min(380px, 84vw); height: min(380px, 84vw); border-radius: 8px; border: 1px solid rgba(255,255,255,0.2); background: #26331e; }
+  /* Title Screen */
+  #title-screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 35%, rgba(65, 42, 22, 0.65), rgba(14, 11, 8, 0.92)); z-index: 20; }
+  .title-card { width: min(560px, 92vw); background: rgba(24, 18, 13, 0.92); border: 2px solid #d49a4c; border-radius: 14px; padding: 26px 28px; text-align: center; box-shadow: 0 18px 48px rgba(0,0,0,0.7); }
+  .title-card h1 { margin: 0 0 6px; font-size: 28px; color: #ffd68c; letter-spacing: 0.6px; text-transform: uppercase; }
+  .title-card .sub { color: #d6c3a3; font-size: 14px; margin-bottom: 16px; }
+  .controls-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; text-align: left; font-size: 12.5px; color: #e8dcc6; background: rgba(0,0,0,0.32); padding: 12px 14px; border-radius: 8px; margin-bottom: 18px; }
+  .controls-grid b { color: #f5be6b; }
+  .btn-primary { background: linear-gradient(180deg, #d6852a, #9c5312); border: 1px solid #ffd48a; color: #fff8ea; font-size: 16px; font-weight: 700; padding: 11px 32px; border-radius: 8px; cursor: pointer; pointer-events: auto; }
+  .btn-primary:hover { filter: brightness(1.1); }
 
-  /* Citation / Harvest Modal */
-  #modal {
-    position: fixed; inset: 0; z-index: 35; display: none; align-items: center; justify-content: center;
-    background: rgba(8,10,6,0.75); backdrop-filter: blur(4px); pointer-events: auto; padding: 16px;
-  }
-  #modal.show { display: flex; }
-  #modalBox {
-    background: #f6eed9; color: #1f1b14; border: 3px solid #78350f; border-radius: 12px;
-    padding: 20px 22px; max-width: 420px; width: 100%; box-shadow: 0 20px 50px rgba(0,0,0,0.65); text-align: center;
-  }
-  #modalBox h2 { font-size: 22px; font-weight: 900; color: #7c2d12; margin-bottom: 8px; }
-  #modalBox p { font-size: 14px; line-height: 1.45; margin-bottom: 14px; color: #362e22; }
-  #modalBtn {
-    padding: 11px 22px; border: none; border-radius: 8px; background: #b45309; color: #fff;
-    font-weight: 800; font-size: 15px; cursor: pointer;
-  }
+  /* Block Map Overlay (M) */
+  #map-modal { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(10, 8, 6, 0.72); z-index: 15; }
+  .map-card { background: #1e1711; border: 2px solid #c99249; border-radius: 12px; padding: 14px 16px; text-align: center; }
+  .map-card h3 { margin: 0 0 8px; color: #f4c878; font-size: 16px; }
+  #map-canvas { display: block; border-radius: 6px; border: 1px solid #59442c; background: #262e1e; }
 
-  /* Mobile Touch Controls */
-  #touchUI { position: fixed; inset: 0; z-index: 20; pointer-events: none; display: none; }
-  #touchUI.show { display: block; }
-  #joyZone {
-    position: absolute; left: 16px; bottom: max(76px, calc(env(safe-area-inset-bottom) + 64px));
-    width: 118px; height: 118px; border-radius: 50%; background: rgba(255,255,255,0.1);
-    border: 2px solid rgba(255,240,200,0.32); pointer-events: auto;
-  }
-  #joyKnob {
-    position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; border-radius: 50%;
-    transform: translate(-50%, -50%); background: rgba(245,158,11,0.78); border: 2px solid #fff3c4;
-  }
-  #lookZone { position: absolute; right: 0; top: 80px; bottom: 0; width: 55%; pointer-events: auto; }
-  .t-btns {
-    position: absolute; right: 14px; bottom: max(20px, env(safe-area-inset-bottom));
-    display: grid; grid-template-columns: repeat(2, 62px); gap: 9px; pointer-events: auto; z-index: 22;
-  }
-  .t-btn {
-    height: 54px; border-radius: 12px; border: 1.5px solid rgba(255,240,200,0.45);
-    background: rgba(18,22,14,0.78); color: #fff6dc; font-weight: 800; font-size: 11.5px;
-    display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.1;
-    backdrop-filter: blur(4px);
-  }
-  .t-btn.fire { background: rgba(194,65,12,0.88); border-color: #fdba74; font-size: 13px; }
-  .t-btn.act { background: rgba(217,119,6,0.9); border-color: #fde68a; color: #1a1003; }
-  .t-btn:active { transform: scale(0.94); }
-  #driveTouch {
-    position: absolute; inset: 0; pointer-events: none; display: none;
-  }
-  #driveTouch.show { display: block; }
-  .steer-row {
-    position: absolute; left: 14px; bottom: max(22px, env(safe-area-inset-bottom));
-    display: flex; gap: 10px; pointer-events: auto; z-index: 22;
-  }
-  .steer-row .t-btn { width: 66px; height: 60px; font-size: 20px; }
-  .top-mini-btns {
-    position: absolute; right: 14px; bottom: 152px; display: flex; gap: 7px; pointer-events: auto; z-index: 22;
-  }
-  .top-mini-btns .t-btn { width: 52px; height: 38px; font-size: 11px; }
-
-  /* Hide desktop controls text on small phone screens to keep title card tidy */
-  @media (max-width: 520px) {
-    .ctrl-grid { font-size: 11.5px; gap: 4px 8px; }
-    .hud-tl { max-width: 53vw; left: 8px; top: max(8px, env(safe-area-inset-top)); gap: 5px; }
-    .hud-tr { max-width: 41vw; right: 8px; top: max(8px, env(safe-area-inset-top)); gap: 5px; }
-    .panel { padding: 6px 8px; }
-    #objTitle { font-size: 9px; }
-    #objText { font-size: 11px; }
-    .stats-row { font-size: 10.5px; gap: 6px; }
-    #teleArrow { width: 26px; height: 26px; font-size: 14px; }
-    #teleInfo, #teleInfo b { font-size: 10px; }
-    .hud-bl { bottom: max(8px, env(safe-area-inset-bottom)); left: 8px; }
-    #statusCard { min-width: 118px; padding: 6px 9px; }
-    #statusBig { font-size: 15px; }
-  }
+  /* Settings Modal (Esc) */
+  #settings-modal { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(10, 8, 6, 0.76); z-index: 18; }
+  .settings-card { width: min(440px, 92vw); background: #1e1712; border: 2px solid #d49a4c; border-radius: 12px; padding: 20px 22px; }
+  .settings-card h2 { margin: 0 0 14px; font-size: 20px; color: #ffd485; }
+  .setting-row { margin-bottom: 14px; }
+  .setting-row label { display: block; font-size: 13px; color: #e2d2b5; margin-bottom: 5px; font-weight: 600; }
+  .btn-group { display: flex; gap: 6px; flex-wrap: wrap; }
+  .btn-opt { flex: 1; min-width: 85px; background: #2e241b; border: 1px solid #6e5539; color: #e8dac0; padding: 7px 8px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; }
+  .btn-opt.active { background: #b86c1f; border-color: #ffd485; color: #fff; }
+  input[type="range"] { width: 100%; accent-color: #e09638; }
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
-<div id="scopeOverlay"></div>
+<canvas id="game-canvas"></canvas>
 
-<div id="overlay">
-  <div class="badge">Pinewood Hunting Club &bull; Florida Panhandle</div>
-  <h1>REDNECK HUNTING<br>SIMULATOR</h1>
-  <div class="sub">Grab a cold one, load the hounds, tear down the sandy logging roads, listen to the pack bay through the pines, cut off a big buck, and dodge the Game Warden.</div>
-  <div class="card">
-    <div class="ctrl-grid">
-      <div><b>WASD</b> Walk / Drive Truck</div>
-      <div><b>Mouse / Drag</b> Look &amp; Aim</div>
-      <div><b>Left Click</b> Shoot Gun</div>
-      <div><b>Right Click</b> Scope / Aim (ADS)</div>
-      <div><b>E</b> Interact / Truck / Dogs / Beer</div>
-      <div><b>1 / 2</b> 12ga Shotgun / .30-06 Rifle</div>
-      <div><b>M</b> Club Block Map &nbsp; <b>V</b> Truck Cam</div>
-      <div><b>R</b> Country Radio &nbsp; <b>H</b> Horn / Whistle</div>
-    </div>
-    <div class="q-row">
-      <span>Graphics:</span>
-      <button class="q-btn" id="qHigh">High (Desktop)</button>
-      <button class="q-btn" id="qLow">Low (Mobile)</button>
-    </div>
-    <button id="startBtn" disabled>Loading Pinewood Club…</button>
-    <div id="ldWrap">
-      <div id="ldBar"><div id="ldFill"></div></div>
-      <div id="ldTxt">Initializing 3D engine…</div>
-    </div>
-  </div>
-</div>
+<div id="scope-overlay"></div>
 
 <div id="hud">
-  <div class="hud-tl">
+  <div id="hud-tl">
     <div class="panel">
-      <div id="objTitle">WEEKEND OBJECTIVE</div>
-      <div id="objText">Grab a cold one or hop in your pickup [E]</div>
+      <div id="block-name">Hunting Camp</div>
+      <div id="hound-status">Hounds: IN BOX [F Release • G Whistle]</div>
     </div>
-    <div class="panel stats-row">
-      <span class="stat-pill">&#x1F98C; <span id="statBucks">0</span></span>
-      <span class="stat-pill">&#x1F3C6; <span id="statPts">0</span> pts</span>
-      <span class="stat-pill">&#x1F37A; <span class="bac-bar"><span id="bacFill"></span></span> <span id="bacLabel">Sober</span></span>
+    <div id="warden-alert">DNR WARDEN INVESTIGATING!</div>
+  </div>
+
+  <div id="hud-tr">
+    <div class="panel" style="text-align:right">
+      <div id="fps-badge">60 FPS</div>
+      <div id="stats-line">BAC: 0.00% • Harvested: 0</div>
     </div>
   </div>
 
-  <div class="hud-tr">
-    <div id="wardenBanner">&#x1F6A8; GAME WARDEN PURSUIT!</div>
-    <div class="panel" id="teleBox">
-      <div id="teleArrow">&#x2B06;</div>
-      <div id="teleInfo">
-        <b id="teleTitle">HOUNDS IN BOX</b>
-        <span id="teleSub">Find tracks on dirt roads</span>
+  <div id="toast">Handling: 2/4 Loose Sand RWD</div>
+  <div id="crosshair"></div>
+  <div id="prompt">[E] Enter Pickup Truck</div>
+
+  <div id="hud-br" class="panel">
+    <div class="br-row">
+      <div id="speed-val">0 MPH</div>
+      <div id="gear-badge">4-HI</div>
+    </div>
+    <div id="handling-badge">[H] 2/4 Loose Sand RWD</div>
+    <div id="weapon-line">12ga Pump (5/5)</div>
+    <div id="keys-hint">WASD Move/Drive • E Use • C Cab • H Handling • L 4-Low • U Unstuck • F Dogs • M Map • Esc Settings</div>
+  </div>
+</div>
+
+<div id="title-screen">
+  <div class="title-card">
+    <h1>Redneck Hunting Simulator</h1>
+    <div class="sub">Native Three.js WebGL2 Edition — Fast 60 FPS Browser Build</div>
+    <div class="controls-grid">
+      <div><b>W A S D</b> — Drive / Walk</div>
+      <div><b>H</b> — Switch 4 Handling Models</div>
+      <div><b>L</b> — Toggle 4-Low Diff-Lock</div>
+      <div><b>C</b> — 1st-Person Cab / Chase Cam</div>
+      <div><b>U</b> — Unstuck to Nearest Road</div>
+      <div><b>Space</b> — Handbrake / Drift Entry</div>
+      <div><b>E</b> — Truck / Beer / Tag / Rack</div>
+      <div><b>F / G</b> — Release / Recall Hounds</div>
+      <div><b>1 / 2</b> — 12ga Shotgun / .30-06 Rifle</div>
+      <div><b>M / Esc</b> — Block Map / Settings</div>
+    </div>
+    <button id="play-btn" class="btn-primary">START HUNTING</button>
+  </div>
+</div>
+
+<div id="map-modal">
+  <div class="map-card">
+    <h3>Piney Woods Hunt Club — Block Map [M to close]</h3>
+    <canvas id="map-canvas" width="460" height="460"></canvas>
+  </div>
+</div>
+
+<div id="settings-modal">
+  <div class="settings-card">
+    <h2>Settings [Esc to Resume]</h2>
+    <div class="setting-row">
+      <label>Graphics Quality</label>
+      <div class="btn-group" id="quality-btns">
+        <button class="btn-opt" data-q="low">Low</button>
+        <button class="btn-opt active" data-q="medium">Medium</button>
+        <button class="btn-opt" data-q="high">High</button>
       </div>
     </div>
-    <div class="panel" id="cbBox"><span id="cbText"></span></div>
-  </div>
-
-  <div id="crosshair"></div>
-  <div id="prompt"></div>
-  <div id="toast"></div>
-
-  <div class="hud-bl">
-    <div class="panel" id="statusCard">
-      <div id="statusBig">12GA BUCKSHOT</div>
-      <div id="statusSub">5 / 5 Shells &bull; [1/2] Swap</div>
+    <div class="setting-row">
+      <label>Vehicle Handling Model [H]</label>
+      <div class="btn-group" id="handling-btns">
+        <button class="btn-opt" data-h="0">1/4 Stock Grippy</button>
+        <button class="btn-opt active" data-h="1">2/4 Loose Sand RWD</button>
+        <button class="btn-opt" data-h="2">3/4 Rally Gravel</button>
+        <button class="btn-opt" data-h="3">4/4 Custom Slip Sim</button>
+      </div>
     </div>
-  </div>
-</div>
-
-<div id="mapModal">
-  <div id="mapCard">
-    <div style="font-weight:900;color:#fbbf24;letter-spacing:1px;font-size:15px;">PINEWOOD CLUB — BLOCK MAP</div>
-    <canvas id="mapCanvas" width="380" height="380"></canvas>
-    <div style="font-size:11.5px;color:#cfc6ae;text-align:center;">
-      <span style="color:#f59e0b">&#9679;</span> Camp &nbsp;
-      <span style="color:#38bdf8">&#9679;</span> You/Truck &nbsp;
-      <span style="color:#facc15">&#9679;</span> Tracks &nbsp;
-      <span style="color:#fb923c">&#9679;</span> Hounds &nbsp;
-      <span style="color:#ef4444">&#9679;</span> Warden
+    <div class="setting-row">
+      <label>Mouse Sensitivity: <span id="sens-val">1.0</span></label>
+      <input type="range" id="sens-slider" min="0.3" max="2.5" step="0.1" value="1.0" />
     </div>
-    <button id="closeMapBtn" style="padding:7px 20px;border:none;border-radius:8px;background:#d97706;color:#140d02;font-weight:800;cursor:pointer;">Close Map [M]</button>
-  </div>
-</div>
-
-<div id="modal">
-  <div id="modalBox">
-    <h2 id="modalTitle">Title</h2>
-    <p id="modalBody"></p>
-    <button id="modalBtn">Alright, Partner</button>
-  </div>
-</div>
-
-<div id="touchUI">
-  <div id="lookZone"></div>
-  <div id="joyZone"><div id="joyKnob"></div></div>
-  <div id="driveTouch">
-    <div class="steer-row">
-      <div class="t-btn" id="tLeft">&#x25C0;</div>
-      <div class="t-btn" id="tRight">&#x25B6;</div>
+    <div class="setting-row">
+      <label>Audio Volume: <span id="vol-val">72%</span></label>
+      <input type="range" id="vol-slider" min="0" max="1" step="0.05" value="0.72" />
     </div>
-  </div>
-  <div class="top-mini-btns">
-    <div class="t-btn" id="tMap">MAP</div>
-    <div class="t-btn" id="tGun">GUN</div>
-    <div class="t-btn" id="tCam">CAM</div>
-    <div class="t-btn" id="tRadio">CB/&#x266B;</div>
-  </div>
-  <div class="t-btns" id="footBtns">
-    <div class="t-btn act" id="tInteract">USE / E</div>
-    <div class="t-btn" id="tAds">AIM</div>
-    <div class="t-btn" id="tWhistle">CALL<br>DOGS</div>
-    <div class="t-btn fire" id="tFire">SHOOT</div>
-  </div>
-  <div class="t-btns" id="driveBtns" style="display:none;">
-    <div class="t-btn act" id="tExitTruck">EXIT<br>TRUCK</div>
-    <div class="t-btn" id="tHorn">HORN</div>
-    <div class="t-btn" id="tBrake">BRAKE</div>
-    <div class="t-btn fire" id="tGas">GAS</div>
+    <button id="resume-btn" class="btn-primary" style="width:100%">RESUME</button>
   </div>
 </div>
 
-<script type="module" src="game.js"></script>
+<script type="module" src="./game.js"></script>
 </body>
 </html>
